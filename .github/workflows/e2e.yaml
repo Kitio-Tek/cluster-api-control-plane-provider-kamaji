@@ -127,32 +127,8 @@ jobs:
             exit 1
           fi
 
-      - name: "Deploy target cluster"
-        run: |
-            kubectl apply -f .github/workflows/assets/targetcluster-controlplane.yaml
-            kubectl wait cluster capi-quickstart --for=condition=InfrastructureReady --timeout=10m
-            kubectl wait kamajicontrolplane capi-quickstart-kubevirt --for=condition=KamajiControlPlaneIsReady --timeout=10m
-
-            kubectl apply -f .github/workflows/assets/targetcluster-workers.yaml
-
-            sleep 30 # sleep for 30sec to machine CR to be created
-
-            # wait for kubevirt pod and corresponding capi machine
-            kubectl wait machine -l cluster.x-k8s.io/cluster-name=capi-quickstart --for=condition=InfrastructureReady --timeout=10m
-            kubectl wait pod -l cluster.x-k8s.io/cluster-name=capi-quickstart --for=condition=Ready --timeout=10m
+      - name: "Install Chainsaw"
+        uses: kyverno/action-install-chainsaw@1223ef75bedeb59c4e7b5455463d4316e76dff01 # v0.2.15
 
       - name: "Test target cluster"
-        run: |
-            kubectl get secret capi-quickstart-kubevirt-admin-kubeconfig -o json \
-            | jq -r '.data["admin.conf"]' \
-            | base64 --decode \
-            > targetcluster.kubeconfig
-
-            export KUBECONFIG=targetcluster.kubeconfig
-            kubectl get pods -A
-            kubectl get nodes
-            kubectl apply -f https://docs.projectcalico.org/manifests/calico.yaml
-
-            sleep 30
-            kubectl get pods -A
-            kubectl wait nodes -l kubernetes.io/os=linux --for=condition=Ready
+        run: chainsaw test test/e2e
